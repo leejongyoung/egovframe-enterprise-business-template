@@ -10,21 +10,15 @@ import egovframework.let.sym.prm.service.ProgrmManageDtlVO;
 import egovframework.let.sym.prm.service.ProgrmManageVO;
 /**
  * 프로그램 목록관리및 프로그램변경관리에 대한 DAO 클래스를 정의한다.
- * @author 개발환경 개발팀 이용
- * @since 2009.06.01
- * @version 1.0
- * @see
  *
  * <pre>
- * << 개정이력(Modification Information) >>
- *
- *   수정일      수정자           수정내용
- *  -------    --------    ---------------------------
- *   2009.03.20  이  용          최초 생성
- *   2011.08.31  JJY            경량환경 템플릿 커스터마이징버전 생성
- *   2026.06.20  이백행           [2026년 컨트리뷰션] 불필요한 예외 제거
- *
+ * 2009.03.20 이 용          최초 생성
+ * 2011.08.31 JJY 경량환경 템플릿 커스터마이징버전 생성
+ * 2026.06.20 이백행 [2026년 컨트리뷰션] 불필요한 예외 제거
  * </pre>
+ *
+ * @author 개발환경 개발팀 이용
+ * @since 2009.06.01
  */
 
 @Repository("progrmManageDAO")
@@ -216,5 +210,14 @@ public class ProgrmManageDAO extends EgovAbstractMapper {
 	 */
 	public ProgrmManageDtlVO selectRqesterEmail(ProgrmManageDtlVO vo){
 		return (ProgrmManageDtlVO)selectOne("progrmManageDAO.selectRqesterEmail", vo);
+	}
+
+	/**
+	 * 일괄삭제 대상 프로그램 중 지정한 등록자가 등록하지 않은 건수를 조회한다.
+	 * @param vo ProgrmManageVO (frstRegisterId)
+	 * @return int
+	 */
+	public int selectProgrmNotRegisterCnt(ProgrmManageVO vo) {
+		return (Integer) selectOne("progrmManageDAO.selectProgrmNotRegisterCnt", vo);
 	}
 }

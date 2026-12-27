@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.support.SessionStatus;
 
 import egovframework.com.cmm.LoginVO;
+import egovframework.com.cmm.util.EgovAuthorHelper;
 import egovframework.let.cop.com.service.BoardUseInf;
 import egovframework.let.cop.com.service.BoardUseInfVO;
 import egovframework.let.cop.com.service.EgovBBSUseInfoManageService;
@@ -24,20 +25,14 @@ import jakarta.validation.Valid;
 
 /**
  * 게시판의 이용정보를 관리하기 위한 컨트롤러 클래스
- * @author 공통서비스개발팀 이삼섭
- * @since 2009.04.02
- * @version 1.0
- * @see
  *
  * <pre>
- * << 개정이력(Modification Information) >>
- *
- *   수정일      수정자           수정내용
- *  -------    --------    ---------------------------
- *   2009.04.02  이삼섭          최초 생성
- *   2011.08.31  JJY            경량환경 템플릿 커스터마이징버전 생성
- *
+ * 2009.04.02 이삼섭 최초 생성
+ * 2011.08.31 JJY 경량환경 템플릿 커스터마이징버전 생성
  * </pre>
+ *
+ * @author 공통서비스개발팀 이삼섭
+ * @since 2009.04.02
  */
 @Controller
 public class EgovBBSUseInfoManageController {
@@ -49,25 +44,36 @@ public class EgovBBSUseInfoManageController {
 	protected EgovPropertyService propertyService;
 
 	/**
-	 * 게시판 사용 정보를 삭제한다.
+	 * 로그인 사용자가 게시판 사용정보의 등록자 본인인지 확인한다.
 	 *
-	 * @param bdUseVO
-	 * @param bdUseInf
-	 * @param sessionVO
-	 * @param status
-	 * @param model
-	 * @return
+	 * @param bbsId 게시판 ID
+	 * @param trgetId 대상 ID
+	 * @return 등록자 본인이면 true
+	 */
+	private boolean isBBSUseRegister(String bbsId, String trgetId) {
+		BoardUseInfVO searchVO = new BoardUseInfVO();
+		searchVO.setBbsId(bbsId);
+		searchVO.setTrgetId(trgetId);
+		BoardUseInfVO vo = bbsUseService.selectBBSUseInf(searchVO);
+		return vo != null && EgovAuthorHelper.isRegister(vo.getFrstRegisterId());
+	}
+
+	/**
+	 * 게시판 사용 정보를 삭제한다.
 	 */
 	@RequestMapping(value = "/cop/com/deleteBBSUseInf.do", method = RequestMethod.POST)
 	public String deleteBBSUseInf(@ModelAttribute("searchVO") BoardUseInfVO bdUseVO, @ModelAttribute("bdUseInf") BoardUseInf bdUseInf, SessionStatus status, ModelMap model) {
 
 		// 인증 서비스 확인
 		Boolean isAuthenticated = EgovUserDetailsHelper.isAuthenticated();
-
-		// 26.03.04 KISA 보안취약점 조치 : 불필요한 try-catch 제거
 		if (!isAuthenticated) {
 			model.addAttribute("message", "로그인이 필요합니다.");
 			return "uat/uia/EgovLoginUsr";
+		}
+
+		// 등록자 본인만 수정/삭제할 수 있다.
+		if (!isBBSUseRegister(bdUseInf.getBbsId(), bdUseInf.getTrgetId())) {
+			return "cmm/error/accessDenied";
 		}
 
 		bbsUseService.deleteBBSUseInf(bdUseInf);
@@ -77,11 +83,6 @@ public class EgovBBSUseInfoManageController {
 
 	/**
 	 * 게사판 사용정보 등록을 위한 등록페이지로 이동한다.
-	 *
-	 * @param bdUseVO
-	 * @param sessionVO
-	 * @param model
-	 * @return
 	 */
 	@RequestMapping("/cop/com/addBBSUseInf.do")
 	public String addBBSUseInf(@ModelAttribute("searchVO") BoardUseInfVO bdUseVO, ModelMap model) {
@@ -90,13 +91,6 @@ public class EgovBBSUseInfoManageController {
 
 	/**
 	 * 게시판 사용정보를 등록한다.
-	 *
-	 * @param bdUseVO
-	 * @param bdUseInf
-	 * @param sessionVO
-	 * @param status
-	 * @param model
-	 * @return
 	 */
 	@RequestMapping(value = "/cop/com/insertBBSUseInf.do", method = RequestMethod.POST)
 	public String insertBBSUseInf(@ModelAttribute("searchVO") BoardUseInfVO bdUseVO, @Valid @ModelAttribute("boardUseInf") BoardUseInf boardUseInf, BindingResult bindingResult,
@@ -109,8 +103,6 @@ public class EgovBBSUseInfoManageController {
 		// 인증 서비스 확인
 		LoginVO user = (LoginVO) EgovUserDetailsHelper.getAuthenticatedUser();
 		Boolean isAuthenticated = EgovUserDetailsHelper.isAuthenticated();
-
-		// 26.03.04 KISA 보안취약점 조치 : 불필요한 try-catch 제거
 		if (!isAuthenticated || user == null) {
 			model.addAttribute("message", "로그인이 필요합니다.");
 			return "uat/uia/EgovLoginUsr";
@@ -139,11 +131,6 @@ public class EgovBBSUseInfoManageController {
 
 	/**
 	 * 게시판 사용정보 목록을 조회한다.
-	 *
-	 * @param bdUseVO
-	 * @param sessionVO
-	 * @param model
-	 * @return
 	 */
 	@RequestMapping("/cop/com/selectBBSUseInfs.do")
 	public String selectBBSUseInfs(@ModelAttribute("searchVO") BoardUseInfVO bdUseVO, ModelMap model) {
@@ -175,28 +162,25 @@ public class EgovBBSUseInfoManageController {
 
 	/**
 	 * 게시판 사용정보를 수정한다.
-	 *
-	 * @param bdUseVO
-	 * @param bdUseInf
-	 * @param sessionVO
-	 * @param status
-	 * @param model
-	 * @return
 	 */
 	@RequestMapping(value = "/cop/com/updateBBSUseInf.do", method = RequestMethod.POST)
 	public String updateBBSUseInf(@ModelAttribute("searchVO") BoardUseInfVO bdUseVO, @Valid @ModelAttribute("boardUseInf") BoardUseInf boardUseInf,
 			BindingResult bindingResult, HttpServletRequest request, ModelMap model) {
 
+		// 등록자 본인만 수정/삭제할 수 있다.
+		if (!isBBSUseRegister(boardUseInf.getBbsId(), boardUseInf.getTrgetId())) {
+			return "cmm/error/accessDenied";
+		}
+
 		if (bindingResult.hasErrors()) {
 			BoardUseInfVO vo = bbsUseService.selectBBSUseInf(bdUseVO);
 			model.addAttribute("bdUseVO", vo);
+			model.addAttribute("isRegister", vo != null && EgovAuthorHelper.isRegister(vo.getFrstRegisterId()));
 			return "cop/com/EgovBoardUseInfInqire";
 		}
 
 		// 인증 서비스 확인
 		Boolean isAuthenticated = EgovUserDetailsHelper.isAuthenticated();
-
-		// 26.03.04 KISA 보안취약점 조치 : 불필요한 try-catch 제거
 		if (!isAuthenticated) {
 			model.addAttribute("message", "로그인이 필요합니다.");
 			return "uat/uia/EgovLoginUsr";
@@ -209,11 +193,6 @@ public class EgovBBSUseInfoManageController {
 
 	/**
 	 * 게시판 사용정보에 대한 상세정보를 조회한다.
-	 *
-	 * @param bdUseVO
-	 * @param sessionVO
-	 * @param model
-	 * @return
 	 */
 	@RequestMapping("/cop/com/selectBBSUseInf.do")
 	public String selectBBSUseInf(@ModelAttribute("searchVO") BoardUseInfVO bdUseVO, ModelMap model) {
@@ -229,15 +208,13 @@ public class EgovBBSUseInfoManageController {
 		}
 
 		model.addAttribute("bdUseVO", vo);
+		// 등록자 본인에게만 수정/삭제 버튼을 노출한다.
+		model.addAttribute("isRegister", EgovAuthorHelper.isRegister(vo.getFrstRegisterId()));
 		return "cop/com/EgovBoardUseInfInqire";
 	}
 
 	/**
 	 * 커뮤니티, 동호회에 사용되는 게시판 사용정보에 대한 목록을 조회한다.
-	 *
-	 * @param bdUseVO
-	 * @param model
-	 * @return
 	 */
 	@RequestMapping("/cop/com/selectBBSUseInfsByTrget.do")
 	public String selectBBSUseInfsByTrget(@ModelAttribute("searchVO") BoardUseInfVO bdUseVO, ModelMap model) {
@@ -271,18 +248,17 @@ public class EgovBBSUseInfoManageController {
 
 	/**
 	 * 커뮤니티, 동호회에 사용되는 게시판 사용정보를 수정한다.
-	 *
-	 * @param bdUseVO
-	 * @param boardUseInf
-	 * @param status
-	 * @param model
-	 * @return
 	 */
 	@RequestMapping(value = "/cop/com/updateBBSUseInfByTrget.do", method = RequestMethod.POST)
 	public String updateBBSUseInfByTrget(@ModelAttribute("searchVO") BoardUseInfVO bdUseVO, @Valid @ModelAttribute("boardUseInf") BoardUseInf boardUseInf,
 			BindingResult bindingResult, @RequestParam Map<String, Object> commandMap, SessionStatus status, ModelMap model) {
 
 		String param_trgetId = (String) commandMap.get("param_trgetId");
+
+		// 등록자 본인만 수정/삭제할 수 있다.
+		if (!isBBSUseRegister(boardUseInf.getBbsId(), param_trgetId)) {
+			return "cmm/error/accessDenied";
+		}
 
 		if (bindingResult.hasErrors()) {
 			bdUseVO.setTrgetId(param_trgetId);
@@ -292,8 +268,6 @@ public class EgovBBSUseInfoManageController {
 
 		// 인증 서비스 확인
 		Boolean isAuthenticated = EgovUserDetailsHelper.isAuthenticated();
-
-		// 26.03.04 KISA 보안취약점 조치 : 불필요한 try-catch 제거
 		if (!isAuthenticated) {
 			model.addAttribute("message", "로그인이 필요합니다.");
 			return "uat/uia/EgovLoginUsr";
@@ -307,12 +281,6 @@ public class EgovBBSUseInfoManageController {
 
 	/**
 	 * 커뮤니티, 동호회에 사용되는 게시판 사용정보를 등록한다.
-	 *
-	 * @param bdUseVO
-	 * @param boardUseInf
-	 * @param status
-	 * @param model
-	 * @return
 	 */
 	@RequestMapping(value = "/cop/com/insertBBSUseInfByTrget.do", method = RequestMethod.POST)
 	public String insertBBSUseInfByTrget(@ModelAttribute("searchVO") BoardUseInfVO bdUseVO, @Valid @ModelAttribute("boardUseInf") BoardUseInf boardUseInf,
@@ -331,8 +299,6 @@ public class EgovBBSUseInfoManageController {
 		// 인증 서비스 확인
 		LoginVO user = (LoginVO) EgovUserDetailsHelper.getAuthenticatedUser();
 		Boolean isAuthenticated = EgovUserDetailsHelper.isAuthenticated();
-
-		// 26.03.04 KISA 보안취약점 조치 : 불필요한 try-catch 제거
 		if (!isAuthenticated || user == null) {
 			model.addAttribute("message", "로그인이 필요합니다.");
 			return "uat/uia/EgovLoginUsr";

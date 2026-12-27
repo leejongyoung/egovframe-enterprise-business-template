@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 
+import egovframework.com.cmm.util.EgovAuthorHelper;
 import egovframework.com.cmm.LoginVO;
 import egovframework.let.sym.ccm.cca.service.CmmnCode;
 import egovframework.let.sym.ccm.cca.service.CmmnCodeVO;
@@ -26,22 +27,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 /**
- *
  * 공통코드에 관한 요청을 받아 서비스 클래스로 요청을 전달하고 서비스클래스에서 처리한 결과를 웹 화면으로 전달을 위한 Controller를 정의한다
- * @author 공통서비스 개발팀 이중호
- * @since 2009.04.01
- * @version 1.0
- * @see
  *
  * <pre>
- * << 개정이력(Modification Information) >>
- *
- *   수정일      수정자           수정내용
- *  -------    --------    ---------------------------
- *   2009.04.01  이중호          최초 생성
- *   2011.08.31  JJY            경량환경 템플릿 커스터마이징버전 생성
- *
+ * 2009.04.01 이중호 최초 생성
+ * 2011.08.31 JJY 경량환경 템플릿 커스터마이징버전 생성
  * </pre>
+ *
+ * @author 공통서비스 개발팀 이중호
+ * @since 2009.04.01
  */
 @Controller
 public class EgovCcmCmmnCodeManageController {
@@ -60,26 +54,26 @@ public class EgovCcmCmmnCodeManageController {
 
 	/**
 	 * 공통코드를 삭제한다.
-	 * @param loginVO
-	 * @param cmmnCode
-	 * @param model
 	 * @return "forward:/sym/ccm/cca/EgovCcmCmmnCodeList.do"
-	 * @throws Exception
 	 */
     @RequestMapping(value="/sym/ccm/cca/EgovCcmCmmnCodeRemove.do", method = RequestMethod.POST)
 	public String deleteCmmnCode (@ModelAttribute("loginVO") LoginVO loginVO
 			, CmmnCode cmmnCode
 			, ModelMap model
 			) throws Exception {
+		// 등록자 본인만 수정/삭제할 수 있다.
+		CmmnCode registered = cmmnCodeManageService.selectCmmnCodeDetail(cmmnCode);
+		if (registered == null || !EgovAuthorHelper.isRegister(registered.getFrstRegisterId())) {
+			return "cmm/error/accessDenied";
+		}
+
     	cmmnCodeManageService.deleteCmmnCode(cmmnCode);
         return "forward:/sym/ccm/cca/EgovCcmCmmnCodeList.do";
 	}
 
 	/**
 	 * 공통코드 등록 화면으로 이동 (GET)
-	 * @param model
 	 * @return "/cmm/sym/ccm/EgovCcmCmmnCodeRegist"
-	 * @throws Exception
 	 */
 	@GetMapping(value = "/sym/ccm/cca/EgovCcmCmmnCodeRegist.do")
 	public String insertCmmnCodeView(ModelMap model) throws Exception {
@@ -94,12 +88,7 @@ public class EgovCcmCmmnCodeManageController {
 
 	/**
 	 * 공통코드를 등록한다 (POST)
-	 * @param loginVO
-	 * @param cmmnCode
-	 * @param bindingResult
-	 * @param model
 	 * @return "/cmm/sym/ccm/EgovCcmCmmnCodeRegist"
-	 * @throws Exception
 	 */
 	@PostMapping(value = "/sym/ccm/cca/EgovCcmCmmnCodeRegist.do")
 	public String insertCmmnCode(@ModelAttribute("loginVO") LoginVO loginVO,
@@ -118,18 +107,14 @@ public class EgovCcmCmmnCodeManageController {
 			return "/cmm/sym/ccm/EgovCcmCmmnCodeRegist";
 		}
 
-		cmmnCode.setFrstRegisterId(loginVO.getUniqId());
+		cmmnCode.setFrstRegisterId(EgovAuthorHelper.getLoginUniqId());
 		cmmnCodeManageService.insertCmmnCode(cmmnCode);
 		return "forward:/sym/ccm/cca/EgovCcmCmmnCodeList.do";
 	}
 
 	/**
 	 * 공통코드 상세항목을 조회한다.
-	 * @param loginVO
-	 * @param cmmnCode
-	 * @param model
 	 * @return "cmm/sym/ccm/EgovCcmCmmnCodeDetail"
-	 * @throws Exception
 	 */
 	@RequestMapping(value="/sym/ccm/cca/EgovCcmCmmnCodeDetail.do")
  	public String selectCmmnCodeDetail (@ModelAttribute("loginVO") LoginVO loginVO
@@ -138,17 +123,15 @@ public class EgovCcmCmmnCodeManageController {
  			) throws Exception {
 		CmmnCode vo =cmmnCodeManageService.selectCmmnCodeDetail(cmmnCode);
 		model.addAttribute("result", vo);
+		// 등록자 본인에게만 수정/삭제 버튼을 노출한다.
+		model.addAttribute("isRegister", vo != null && EgovAuthorHelper.isRegister(vo.getFrstRegisterId()));
 
 		return "cmm/sym/ccm/EgovCcmCmmnCodeDetail";
 	}
 
     /**
 	 * 공통코드 목록을 조회한다.
-     * @param loginVO
-     * @param searchVO
-     * @param model
      * @return "/cmm/sym/ccm/EgovCcmCmmnCodeList"
-     * @throws Exception
      */
     @RequestMapping(value="/sym/ccm/cca/EgovCcmCmmnCodeList.do")
 	public String selectCmmnCodeList (@ModelAttribute("loginVO") LoginVO loginVO
@@ -180,15 +163,17 @@ public class EgovCcmCmmnCodeManageController {
 
 	/**
 	 * 공통코드 수정 화면으로 이동 (GET)
-	 * @param loginVO
-	 * @param cmmnCode
-	 * @param model
 	 * @return "/cmm/sym/ccm/EgovCcmCmmnCodeModify"
-	 * @throws Exception
 	 */
 	@GetMapping(value = "/sym/ccm/cca/EgovCcmCmmnCodeModify.do")
 	public String updateCmmnCodeView(@ModelAttribute("loginVO") LoginVO loginVO, CmmnCode cmmnCode, ModelMap model)
 			throws Exception {
+		// 등록자 본인만 수정/삭제할 수 있다.
+		CmmnCode registered = cmmnCodeManageService.selectCmmnCodeDetail(cmmnCode);
+		if (registered == null || !EgovAuthorHelper.isRegister(registered.getFrstRegisterId())) {
+			return "cmm/error/accessDenied";
+		}
+
 		CmmnCode vo = cmmnCodeManageService.selectCmmnCodeDetail(cmmnCode);
 		model.addAttribute("cmmnCode", vo);
 		return "/cmm/sym/ccm/EgovCcmCmmnCodeModify";
@@ -196,19 +181,19 @@ public class EgovCcmCmmnCodeManageController {
 
 	/**
 	 * 공통코드를 수정한다 (POST)
-	 * @param loginVO
-	 * @param cmmnCode
-	 * @param bindingResult
-	 * @param model
-	 * @param request
 	 * @return "/cmm/sym/ccm/EgovCcmCmmnCodeModify"
-	 * @throws Exception
 	 */
 	@PostMapping(value = "/sym/ccm/cca/EgovCcmCmmnCodeModify.do")
 	public String updateCmmnCode(@ModelAttribute("loginVO") LoginVO loginVO,
 			@Valid @ModelAttribute("cmmnCode") CmmnCode cmmnCode, BindingResult bindingResult, ModelMap model,
 			HttpServletRequest request)
 			throws Exception {
+		// 등록자 본인만 수정/삭제할 수 있다.
+		CmmnCode registered = cmmnCodeManageService.selectCmmnCodeDetail(cmmnCode);
+		if (registered == null || !EgovAuthorHelper.isRegister(registered.getFrstRegisterId())) {
+			return "cmm/error/accessDenied";
+		}
+
 
 		// codeId와 clCode는 수정 불가이므로 항상 원본 값으로 보장
 		if (cmmnCode.getCodeId() != null && !cmmnCode.getCodeId().isEmpty()) {
@@ -240,7 +225,7 @@ public class EgovCcmCmmnCodeManageController {
 					cmmnCode.setClCodeNm(clCodeData.getClCodeNm());
 					LOGGER.debug("clCode로 직접 조회하여 clCodeNm 설정: " + cmmnCode.getClCodeNm());
 				}
-			} catch (DataAccessException e) { // 26.03.04 KISA 보안취약점 조치 : 구체적 Exception 추가
+			} catch (DataAccessException e) {
 				LOGGER.debug("clCode로 clCodeNm 조회 중 오류: " + e.getMessage());
 			}
 		}
@@ -251,7 +236,7 @@ public class EgovCcmCmmnCodeManageController {
 			return "/cmm/sym/ccm/EgovCcmCmmnCodeModify";
 		}
 
-		cmmnCode.setLastUpdusrId(loginVO.getUniqId());
+		cmmnCode.setLastUpdusrId(EgovAuthorHelper.getLoginUniqId());
 		cmmnCodeManageService.updateCmmnCode(cmmnCode);
 		return "forward:/sym/ccm/cca/EgovCcmCmmnCodeList.do";
 	}

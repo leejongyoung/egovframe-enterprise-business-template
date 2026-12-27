@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import egovframework.com.cmm.util.EgovAuthorHelper;
 import egovframework.com.cmm.EgovMessageSource;
 import egovframework.com.cmm.LoginVO;
 import egovframework.com.cmm.annotation.RequireAdmin;
@@ -24,20 +25,14 @@ import jakarta.validation.Valid;
  * 사용자부재에 대한 controller 클래스를 정의한다.
  * 사용자부재에 대한 등록, 수정, 삭제, 조회, 반영확인 기능을 제공한다.
  * 사용자부재의 조회기능은 목록조회, 상세조회로 구분된다.
- * @author 공통서비스개발팀 lee.m.j
- * @since 2009.08.03
- * @version 1.0
- * @see
  *
  * <pre>
- * << 개정이력(Modification Information) >>
- *
- *   수정일      수정자           수정내용
- *  -------    --------    ---------------------------
- *   2009.08.03  lee.m.j        최초 생성
- *   2011.08.31  JJY            경량환경 템플릿 커스터마이징버전 생성
- *
+ * 2009.08.03 lee.m.j 최초 생성
+ * 2011.08.31 JJY 경량환경 템플릿 커스터마이징버전 생성
  * </pre>
+ *
+ * @author 공통서비스개발팀 lee.m.j
+ * @since 2009.08.03
  */
 @Controller
 public class EgovUserAbsnceController {
@@ -51,7 +46,6 @@ public class EgovUserAbsnceController {
 	/**
 	 * 사용자부재 목록화면 이동
 	 * @return String
-	 * @exception Exception
 	 */
 	@GetMapping("/uss/ion/uas/selectUserAbsnceListView.do")
 	public String selectUserAbsnceListView() throws Exception {
@@ -105,8 +99,6 @@ public class EgovUserAbsnceController {
 		model.addAttribute("message", egovMessageSource.getMessage("success.common.select"));
 
 		UserAbsnceVO vo = (UserAbsnceVO) model.getAttribute("userAbsnce");
-
-		// 26.03.04 KISA 보안취약점 조치 : null check 추가
 		if (vo == null || vo.getRegYn() == null || vo.getRegYn().equals("N"))
 			return "/uss/ion/uas/EgovUserAbsnceRegist";
 		else
@@ -147,7 +139,6 @@ public class EgovUserAbsnceController {
 			userAbsnce.setUserId(user.getId());
 			userAbsnceVO.setUserId(user.getId());
 			userAbsnce.setLastUpdusrId(user.getId());
-			// userAbsnce.setLastUpdusrId("jung");
 
 			model.addAttribute("userAbsnce", egovUserAbsnceService.insertUserAbsnce(userAbsnce, userAbsnceVO));
 			model.addAttribute("message", egovMessageSource.getMessage("success.common.insert"));
@@ -173,7 +164,6 @@ public class EgovUserAbsnceController {
 			// 소유권 검증 - 요청 파라미터가 아닌 로그인한 본인의 사용자ID만 수정할 수 있다.
 			userAbsnce.setUserId(user.getId());
 			userAbsnce.setLastUpdusrId(user.getId());
-			//userAbsnce.setLastUpdusrId("jung");
 
 			egovUserAbsnceService.updateUserAbsnce(userAbsnce);
 			return "forward:/uss/ion/uas/getUserAbsnce.do";
@@ -207,13 +197,21 @@ public class EgovUserAbsnceController {
 	@RequireAdmin
 	@PostMapping("/uss/ion/uas/removeUserAbsnceList.do")
 	public String deleteUserAbsnceList(@RequestParam("userIds") String userIds, @ModelAttribute("userAbsnce") UserAbsnce userAbsnce, Model model) throws Exception {
-
-		// 26.03.23 KISA 보안취약점 조치 : null check 추가
 		String[] strUserIds = userIds != null ? userIds.split(";") : new String[0];
 
 		if (strUserIds.length == 0) {
 			model.addAttribute("message", egovMessageSource.getMessage("fail.common.delete"));
 			return "forward:/uss/ion/uas/selectUserAbsnceList.do";
+		}
+
+		// 등록자 본인이 등록한 부재정보만 삭제할 수 있다. (하나라도 아니면 전체 거부)
+		for (int i = 0; i < strUserIds.length; i++) {
+			UserAbsnceVO searchVO = new UserAbsnceVO();
+			searchVO.setUserId(strUserIds[i]);
+			UserAbsnceVO vo = egovUserAbsnceService.selectUserAbsnce(searchVO);
+			if (vo == null || !EgovAuthorHelper.isRegisterByLoginId(vo.getFrstRegisterId())) {
+				return "cmm/error/accessDenied";
+			}
 		}
 
 		for (int i = 0; i < strUserIds.length; i++) {

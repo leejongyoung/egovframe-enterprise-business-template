@@ -1,16 +1,4 @@
-<%--
-  Class Name : EgovNoticeRegist.jsp
-  Description : 게시물  생성 화면
-  Modification Information
- 
-      수정일         수정자                   수정내용
-    -------    --------    ---------------------------
-     2009.03.24   이삼섭              최초 생성
-     2011.08.31   JJY       경량환경 버전 생성
- 
-    author   : 공통서비스 개발팀 이삼섭
-    since    : 2009.03.24
---%>
+<%-- EgovNoticeRegist.jsp : 게시물  생성 화면 (2009.03.24 이삼섭) --%>
 <%@ page language="java" contentType="text/html; charset=utf-8" pageEncoding="utf-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="ui" uri="http://egovframework.gov/ctl/ui"%>
@@ -260,8 +248,6 @@
 			                                maxFileNum = 3; // 기본값
 			                            } 
 			                            
-			                            // 26.03.24 KISA 보안취약점 조치 : 디버그용 console.log 제거
-			                            
 			                            // MultiSelector 초기화
 			                            var multi_selector = new MultiSelector( document.getElementById( 'egovComFileList' ), maxFileNum );
 			                            multi_selector.addElement( document.getElementById( 'egovComFileUploader' ) );
@@ -269,7 +255,6 @@
 			                            // 폼 제출 시 파일 개수 검증
 			                            function validateFileCount() {
 			                                var fileCount = multi_selector.getFileCount();
-			                             	// 26.03.24 KISA 보안취약점 조치 : 디버그용 console.log 제거
 			                                return true; // 개별 파일 선택 시 이미 검증하므로 true 반환
 			                            }
 			                            
