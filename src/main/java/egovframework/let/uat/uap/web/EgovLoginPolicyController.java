@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import egovframework.com.cmm.util.EgovAuthorHelper;
 import egovframework.com.cmm.EgovMessageSource;
 import egovframework.com.cmm.LoginVO;
 import egovframework.let.uat.uap.service.EgovLoginPolicyService;
@@ -23,20 +24,14 @@ import jakarta.validation.Valid;
  * 로그인정책에 대한 controller 클래스를 정의한다.
  * 로그인정책에 대한 등록, 수정, 삭제, 조회, 반영확인 기능을 제공한다.
  * 로그인정책의 조회기능은 목록조회, 상세조회로 구분된다.
- * @author 공통서비스개발팀 lee.m.j
- * @since 2009.08.03
- * @version 1.0
- * @see
  *
  * <pre>
- * << 개정이력(Modification Information) >>
- *
- *   수정일      수정자           수정내용
- *  -------    --------    ---------------------------
- *   2009.08.03  lee.m.j        최초 생성
- *   2011.08.31  JJY            경량환경 템플릿 커스터마이징버전 생성
- *
+ * 2009.08.03 lee.m.j 최초 생성
+ * 2011.08.31 JJY 경량환경 템플릿 커스터마이징버전 생성
  * </pre>
+ *
+ * @author 공통서비스개발팀 lee.m.j
+ * @since 2009.08.03
  */
 @Controller
 public class EgovLoginPolicyController {
@@ -86,6 +81,20 @@ public class EgovLoginPolicyController {
 	}
 
 	/**
+	 * 로그인 사용자가 해당 로그인정책의 등록자 본인인지 확인한다.
+	 * (로그인정책의 등록자 ID는 로그인 ID로 저장된다.)
+	 *
+	 * @param emplyrId 정책 대상 사용자 ID
+	 * @return 등록자 본인이면 true
+	 */
+	private boolean isLoginPolicyRegister(String emplyrId) throws Exception {
+		LoginPolicyVO searchVO = new LoginPolicyVO();
+		searchVO.setEmplyrId(emplyrId);
+		LoginPolicyVO vo = egovLoginPolicyService.selectLoginPolicy(searchVO);
+		return vo != null && EgovAuthorHelper.isRegisterByLoginId(vo.getFrstRegisterId());
+	}
+
+	/**
 	 * 로그인정책 목록의 상세정보를 조회한다.
 	 * @param loginPolicyVO - 로그인정책 VO
 	 * @return String - 리턴 Url
@@ -99,6 +108,9 @@ public class EgovLoginPolicyController {
 		model.addAttribute("message", egovMessageSource.getMessage("success.common.select"));
 
 		LoginPolicyVO vo = (LoginPolicyVO) model.get("loginPolicy");
+
+		// 등록자 본인에게만 수정/삭제 버튼을 노출한다.
+		model.addAttribute("isRegister", EgovAuthorHelper.isRegisterByLoginId(vo.getFrstRegisterId()));
 
 		if (vo.getRegYn().equals("N"))
 			return "/uat/uap/EgovLoginPolicyRegist";
@@ -157,8 +169,14 @@ public class EgovLoginPolicyController {
 	public String updateLoginPolicy(@Valid @ModelAttribute("loginPolicy") LoginPolicy loginPolicy, BindingResult bindingResult, ModelMap model,
 			RedirectAttributes redirectAttributes) throws Exception {
 
+		// 등록자 본인만 수정할 수 있다.
+		if (!isLoginPolicyRegister(loginPolicy.getEmplyrId())) {
+			return "cmm/error/accessDenied";
+		}
+
 		if (bindingResult.hasErrors()) {
 			model.addAttribute("loginPolicyVO", loginPolicy);
+			model.addAttribute("isRegister", true);
 			return "/uat/uap/EgovLoginPolicyUpdt";
 		} else {
 			LoginVO user = (LoginVO) EgovUserDetailsHelper.getAuthenticatedUser();
@@ -181,6 +199,11 @@ public class EgovLoginPolicyController {
 	@PostMapping("/uat/uap/removeLoginPolicy.do")
 	public String deleteLoginPolicy(@ModelAttribute("loginPolicy") LoginPolicy loginPolicy, ModelMap model,
 			RedirectAttributes redirectAttributes) throws Exception {
+
+		// 등록자 본인만 삭제할 수 있다.
+		if (!isLoginPolicyRegister(loginPolicy.getEmplyrId())) {
+			return "cmm/error/accessDenied";
+		}
 
 		egovLoginPolicyService.deleteLoginPolicy(loginPolicy);
 

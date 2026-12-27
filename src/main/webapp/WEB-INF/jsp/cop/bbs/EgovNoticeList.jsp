@@ -1,16 +1,4 @@
-<%--
-  Class Name : EgovNoticeList.jsp
-  Description : 게시물 목록화면
-  Modification Information
- 
-      수정일         수정자                   수정내용
-    -------    --------    ---------------------------
-     2009.03.19   이삼섭              최초 생성
-     2011.08.31   JJY       경량환경 버전 생성
- 
-    author   : 공통서비스 개발팀 이삼섭
-    since    : 2009.03.19
---%>
+<%-- EgovNoticeList.jsp : 게시물 목록화면 (2009.03.19 이삼섭) --%>
 <%@ page language="java" contentType="text/html; charset=utf-8" pageEncoding="utf-8"%>
 <%@ page import="egovframework.com.cmm.service.EgovProperties" %>    
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
@@ -146,7 +134,9 @@
                                         <button class="btn" type="submit" onclick="fn_egov_select_noticeList('1'); return false;"><spring:message code='button.inquire' /></button><!-- 조회 -->
                                     </span>
 
+                                    <c:if test="${isAdmin}"><%-- 일반 사용자(ROLE_USER)는 등록 불가 --%>
                                     <a href="<c:url value="/cop/bbs${prefix}/addBoardArticle.do" />?bbsId=<c:out value="${boardVO.bbsId}" />&searchCnd=<c:out value="${boardVO.searchCnd}" />&searchWrd=<c:out value="${boardVO.searchWrd}" />&pageIndex=<c:out value="${boardVO.pageIndex}" />" class="item btn btn_blue_46 w_100"><spring:message code="button.create" /></a><!-- 등록 -->
+                                    </c:if>
                                     
                                     </form>
                                 </div>

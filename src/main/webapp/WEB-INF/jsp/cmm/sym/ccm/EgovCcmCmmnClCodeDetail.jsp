@@ -1,17 +1,4 @@
-<%--
-  Class Name : EgovCcmCmmnClCodeDetail.jsp
-  Description : EgovCcmCmmnClCodeDetail 화면
-  Modification Information
- 
-      수정일         수정자                   수정내용
-    -------    --------    ---------------------------
-     2009.04.01   이중호      최초 생성
-     2011.08.31   JJY       경량환경 버전 생성
-     2023.06.09   우시재 		NSR 보안조치 (분류코드 크로스사이트 스크립트 방지)
- 
-    author   : 공통서비스 개발팀 이중호
-    since    : 2009.04.01
---%>
+<%-- EgovCcmCmmnClCodeDetail.jsp : EgovCcmCmmnClCodeDetail 화면 (2009.04.01 이중호) --%>
 <%@ page contentType="text/html; charset=utf-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="ui" uri="http://egovframework.gov/ctl/ui"%>
@@ -154,10 +141,12 @@ function fnDelete(){
                                 <!-- 목록/저장버튼  -->
                                 <div class="board_view_bot">
                                     <div class="left_col btn3">
+                                    	<c:if test="${isRegister}"><%-- 등록자 본인만 수정/삭제 가능 --%>
                                     	<c:if test="${result.useAt == 'Y'}">
                                         	<a href="#LINK" class="btn btn_skyblue_h46 w_100" onclick="javascript:fnDelete(); return false;"><spring:message code="button.delete" /></a><!-- 삭제 -->
                                         </c:if>
                                         <a href="#LINK" class="btn btn_skyblue_h46 w_100" onclick="fnModify(); return false;"><spring:message code="button.update" /></a><!-- 수정 -->
+                                    	</c:if>
                                     </div>
 
                                     <div class="right_col btn1">

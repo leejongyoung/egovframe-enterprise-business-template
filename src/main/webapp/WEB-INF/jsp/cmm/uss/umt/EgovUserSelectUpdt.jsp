@@ -1,16 +1,4 @@
-<%--
-  Class Name : EgovUserSelectUpdt.jsp
-  Description : 사용자상세조회, 수정 JSP
-  Modification Information
- 
-      수정일         수정자                   수정내용
-    -------    --------    ---------------------------
-     2009.03.03   JJY              최초 생성
-     2011.08.31   JJY       경량환경 버전 생성
- 
-    author   : 공통서비스 개발팀 JJY
-    since    : 2009.03.03
---%>
+<%-- EgovUserSelectUpdt.jsp : 사용자상세조회, 수정 JSP (2009.03.03 JJY) --%>
 <%@ page contentType="text/html; charset=utf-8" pageEncoding="utf-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="ui" uri="http://egovframework.gov/ctl/ui"%>
@@ -364,13 +352,19 @@ function fn_egov_modal_remove() {
 								<!-- 목록/저장버튼  -->
                                 <div class="board_view_bot">
                                     <div class="left_col btn3">
+                                        <c:if test="${isRegister}"><%-- 등록자 본인만 수정/삭제 가능 --%>
                                         <a href="<c:url value='/uss/umt/user/EgovUserDelete.do'/>" class="btn btn_skyblue_h46 w_100" onclick="fnDeleteUser('<c:out value='${userManageVO.userTy}'/>:<c:out value='${userManageVO.uniqId}'/>');"><spring:message code="button.delete" /></a><!-- 삭제 -->
+                                        </c:if>
+                                        <c:if test="${isRegister}"><%-- 등록자 본인만 수정/삭제 가능 --%>
                                         <a href="<c:url value='/uss/umt/user/EgovUserPasswordUpdtView.do'/>" class="btn btn_skyblue_h46 w_100" onclick="fnPasswordMove();"><spring:message code="button.passwordUpdate" /></a><!-- 비밀번호변경 -->
+                                        </c:if>
                                         <a href="" class="btn btn_skyblue_h46 w_100" onclick="event.preventDefault(); document.userManageVO.reset();"><spring:message code="button.reset" /></a><!-- 초기화 -->
                                     </div>
 
                                     <div class="right_col btn1">
+                                         <c:if test="${isRegister}"><%-- 등록자 본인만 수정/삭제 가능 --%>
                                          <a href="" class="btn btn_blue_46 w_100" onclick="fnUpdate();"><spring:message code="button.save" /></a><!-- 저장 -->
+                                         </c:if>
                                         <a href="<c:url value='/uss/umt/user/EgovUserManage.do'/>" class="btn btn_blue_46 w_100" onclick="fnListPage();"><spring:message code="button.list" /></a><!-- 목록 -->
                                     </div>
                                 </div>

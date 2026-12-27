@@ -1,17 +1,7 @@
-<%--
-  Class Name : EgovIncHeader.jsp
-  Description : 화면상단 Header(include)
-  Modification Information
-
-       수정일      수정자         수정내용
-    ----------  --------  ---------------------------
-    2011.08.31  JJY       경량환경 버전 생성
-
-    author   : 실행환경개발팀 JJY
-    since    : 2011.08.31
---%>
+<%-- EgovIncHeader.jsp : 화면상단 Header(include) (2011.08.31 JJY) --%>
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ page import ="egovframework.com.cmm.LoginVO" %>
+<%@ page import ="egovframework.com.cmm.util.EgovAuthorHelper" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
@@ -148,8 +138,11 @@ function fn_egov_modal_remove() {
                 </ul>
             </div>
 
+            <%-- 관리자(ROLE_ADMIN)에게만 내부서비스관리/내부시스템관리 메뉴를 노출한다. --%>
+            <c:set var="headerIsAdmin" value="<%= EgovAuthorHelper.isAdmin() %>"/>
+            <c:if test="${headerIsAdmin}">
             <div class="admin">
-                <h2>내무서비스관리</h2>
+                <h2>내부서비스관리</h2>
                 <h3>내부업무게시판관리</h3>
                 <ul>
                     <li><a href="<c:url value='/cop/bbs/SelectBBSMasterInfs.do'/>">게시판생성관리</a></li>
@@ -197,6 +190,7 @@ function fn_egov_modal_remove() {
                     <li><a href="<c:url value='/sym/ccm/zip/EgovCcmZipList.do'/>">우편번호관리</a></li>
                 </ul>
             </div>
+            </c:if>
         </div>
     </div>
 </div>
@@ -236,9 +230,11 @@ function goMenuPage(baseMenuNo){
 }
 function actionLogout()
 {
-    document.selectOne.action = "<c:url value='/uat/uia/actionLogout.do'/>";
-    document.selectOne.submit();
-    //document.location.href = "<c:url value='/j_spring_security_logout'/>";
+    // 로그아웃 : 헤더의 logoutForm(POST + CSRF 토큰) 제출 → EgovSpringSecurityLogoutFilter → Spring Security LogoutFilter
+    // (selectOne 폼은 이 화면에 없어 스크립트 오류가 났다. 로그인 상태에서만 logoutForm 이 있다)
+    if (document.logoutForm) {
+        document.logoutForm.submit();
+    }
 }
 //-->
 </script>

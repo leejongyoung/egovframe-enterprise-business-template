@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import egovframework.com.cmm.util.EgovAuthorHelper;
 import egovframework.com.cmm.ComDefaultVO;
 import egovframework.com.cmm.EgovMessageSource;
 import egovframework.com.cmm.LoginVO;
@@ -28,20 +29,14 @@ import jakarta.validation.Valid;
 
 /**
  * 프로그램목록 관리및 변경을 처리하는 비즈니스 구현 클래스
- * @author 개발환경 개발팀 이용
- * @since 2009.06.01
- * @version 1.0
- * @see
  *
  * <pre>
- * << 개정이력(Modification Information) >>
- *
- *   수정일      수정자           수정내용
- *  -------    --------    ---------------------------
- *   2009.03.20  이  용          최초 생성
- *   2011.08.31  JJY            경량환경 템플릿 커스터마이징버전 생성
- *
+ * 2009.03.20 이 용          최초 생성
+ * 2011.08.31 JJY 경량환경 템플릿 커스터마이징버전 생성
  * </pre>
+ *
+ * @author 개발환경 개발팀 이용
+ * @since 2009.06.01
  */
 
 @Controller
@@ -63,7 +58,6 @@ public class EgovProgrmManageController {
 	 * 프로그램목록을 상세화면 호출 및 상세조회한다.
 	 * @param tmp_progrmNm  String
 	 * @return 출력페이지정보 "sym/prm/EgovProgramListDetailSelectUpdt"
-	 * @exception Exception
 	 */
 	@RequestMapping(value = "/sym/prm/EgovProgramListDetailSelect.do")
 	public String selectProgrm(@RequestParam("tmp_progrmNm") String tmp_progrmNm, @ModelAttribute("searchVO") ComDefaultVO searchVO, Model model) throws Exception {
@@ -76,6 +70,8 @@ public class EgovProgrmManageController {
 		searchVO.setSearchKeyword(tmp_progrmNm);
 		ProgrmManageVO progrmManageVO = progrmManageService.selectProgrm(searchVO);
 		model.addAttribute("progrmManageVO", progrmManageVO);
+		// 등록자 본인에게만 수정/삭제 버튼을 노출한다.
+		model.addAttribute("isRegister", progrmManageVO != null && EgovAuthorHelper.isRegister(progrmManageVO.getFrstRegisterId()));
 		return "sym/prm/EgovProgramListDetailSelectUpdt";
 	}
 
@@ -83,7 +79,6 @@ public class EgovProgrmManageController {
 	 * 프로그램목록 리스트조회한다.
 	 * @param searchVO ComDefaultVO
 	 * @return 출력페이지정보 "sym/prm/EgovProgramListManage"
-	 * @exception Exception
 	 */
 	@GetMapping(value = "/sym/prm/EgovProgramListManageSelect.do")
 	public String selectProgrmList(@ModelAttribute("searchVO") ComDefaultVO searchVO, Model model) throws Exception {
@@ -123,7 +118,6 @@ public class EgovProgrmManageController {
 	 * 프로그램목록 멀티 삭제한다.
 	 * @param checkedProgrmFileNmForDel String
 	 * @return 출력페이지정보 "forward:/sym/prm/EgovProgramListManageSelect.do"
-	 * @exception Exception
 	 */
 	@PostMapping("/sym/prm/EgovProgrmManageListDelete.do")
 	public String deleteProgrmManageList(@RequestParam("checkedProgrmFileNmForDel") String checkedProgrmFileNmForDel,
@@ -137,11 +131,16 @@ public class EgovProgrmManageController {
 			model.addAttribute("message", egovMessageSource.getMessage("fail.common.login"));
 			return "uat/uia/EgovLoginUsr";
 		}
-		// 26.03.23 KISA 보안취약점 조치 : null check 추가
 		String[] delProgrmFileNm = checkedProgrmFileNmForDel != null ? checkedProgrmFileNmForDel.split(",") : new String[0];
 		if (delProgrmFileNm.length == 0) {
 			resultMsg = egovMessageSource.getMessage("fail.common.delete");
 		} else {
+			// 등록자 본인이 등록한 프로그램만 삭제할 수 있다. (하나라도 아니면 전체 거부)
+			for (String progrmFileNm : delProgrmFileNm) {
+				if (!isProgrmRegister(progrmFileNm)) {
+					return "cmm/error/accessDenied";
+				}
+			}
 			progrmManageService.deleteProgrmManageList(checkedProgrmFileNmForDel);
 			resultMsg = egovMessageSource.getMessage("success.common.delete");
 		}
@@ -154,7 +153,6 @@ public class EgovProgrmManageController {
 	/**
 	 * 프로그램목록 등록화면 이동 (GET)
 	 * @return 출력페이지정보 "sym/prm/EgovProgramListRegist"
-	 * @exception Exception
 	 */
 	@GetMapping(value = "/sym/prm/EgovProgramListRegist.do")
 	public String insertProgrmListView(@ModelAttribute("searchVO") ComDefaultVO searchVO, Model model) throws Exception {
@@ -172,7 +170,6 @@ public class EgovProgrmManageController {
 	 * 프로그램목록을 등록한다 (POST)
 	 * @param progrmManageVO ProgrmManageVO
 	 * @return 출력페이지정보 등록처리시 "redirect:/sym/prm/EgovProgramListManageSelect.do"
-	 * @exception Exception
 	 */
 	@PostMapping(value = "/sym/prm/EgovProgramListRegist.do")
 	public String insertProgrmList(@ModelAttribute("searchVO") ComDefaultVO searchVO,
@@ -193,6 +190,8 @@ public class EgovProgrmManageController {
 		if (progrmManageVO.getProgrmDc() == null || progrmManageVO.getProgrmDc().equals("")) {
 			progrmManageVO.setProgrmDc(" ");
 		}
+		// 등록자는 요청 파라미터가 아닌 로그인 사용자로 지정한다.
+		progrmManageVO.setFrstRegisterId(EgovAuthorHelper.getLoginUniqId());
 		progrmManageService.insertProgrm(progrmManageVO);
 		String resultMsg = egovMessageSource.getMessage("success.common.insert");
 		redirectAttributes.addAttribute("resultMsg", resultMsg);
@@ -204,7 +203,6 @@ public class EgovProgrmManageController {
 	 * 프로그램목록을 수정 한다.
 	 * @param progrmManageVO ProgrmManageVO
 	 * @return 출력페이지정보 "forward:/sym/prm/EgovProgramListManageSelect.do"
-	 * @exception Exception
 	 */
 	/*프로그램목록수정*/
 	@PostMapping(value = "/sym/prm/EgovProgramListDetailSelectUpdt.do")
@@ -221,8 +219,14 @@ public class EgovProgrmManageController {
 			return "uat/uia/EgovLoginUsr";
 		}
 
+		// 등록자 본인만 수정/삭제할 수 있다.
+		if (!isProgrmRegister(progrmManageVO.getProgrmFileNm())) {
+			return "cmm/error/accessDenied";
+		}
+
 		if (bindingResult.hasErrors()) {
 			model.addAttribute("progrmManageVO", progrmManageVO);
+			model.addAttribute("isRegister", true);
 			return "sym/prm/EgovProgramListDetailSelectUpdt";
 		}
 		if (progrmManageVO.getProgrmDc() == null || progrmManageVO.getProgrmDc().equals("")) {
@@ -239,7 +243,6 @@ public class EgovProgrmManageController {
 	 * 프로그램목록을 삭제 한다.
 	 * @param progrmManageVO ProgrmManageVO
 	 * @return 출력페이지정보 "forward:/sym/prm/EgovProgramListManageSelect.do"
-	 * @exception Exception
 	 */
 	@PostMapping(value = "/sym/prm/EgovProgramListManageDelete.do")
 	public String deleteProgrmList(@ModelAttribute("searchVO") ComDefaultVO searchVO,
@@ -250,6 +253,10 @@ public class EgovProgrmManageController {
 		if (!isAuthenticated) {
 			model.addAttribute("message", egovMessageSource.getMessage("fail.common.login"));
 			return "uat/uia/EgovLoginUsr";
+		}
+		// 등록자 본인만 수정/삭제할 수 있다.
+		if (!isProgrmRegister(progrmManageVO.getProgrmFileNm())) {
+			return "cmm/error/accessDenied";
 		}
 		progrmManageService.deleteProgrm(progrmManageVO);
 		resultMsg = egovMessageSource.getMessage("success.common.delete");
@@ -268,7 +275,6 @@ public class EgovProgrmManageController {
 	 * 프로그램변경요청목록 조회한다.
 	 * @param searchVO ComDefaultVO
 	 * @return 출력페이지정보 "sym/prm/EgovProgramChangeRequst"
-	 * @exception Exception
 	 */
 	@RequestMapping(value = "/sym/prm/EgovProgramChangeRequstSelect.do")
 	public String selectProgrmChangeRequstList(@ModelAttribute("searchVO") ComDefaultVO searchVO, Model model) throws Exception {
@@ -306,7 +312,6 @@ public class EgovProgrmManageController {
 	 * 프로그램변경요청목록을 상세조회한다.
 	 * @param progrmManageDtlVO ProgrmManageDtlVO
 	 * @return 출력페이지정보 "sym/prm/EgovProgramChangRequstDetailSelectUpdt"
-	 * @exception Exception
 	 */
 	@RequestMapping(value = "/sym/prm/EgovProgramChangRequstDetailSelect.do")
 	public String selectProgrmChangeRequst(@ModelAttribute("progrmManageDtlVO") ProgrmManageDtlVO progrmManageDtlVO, Model model) throws Exception {
@@ -333,7 +338,6 @@ public class EgovProgrmManageController {
 	 * @param commandMap        Map
 	 * @return 출력페이지정보 등록화면 호출시 "sym/prm/EgovProgramChangRequstStre",
 	 *         출력페이지정보 등록처리시 "forward:/sym/prm/EgovProgramChangeRequstSelect.do"
-	 * @exception Exception
 	 */
 	/*프로그램변경요청등록*/
 	@RequestMapping(value = "/sym/prm/EgovProgramChangRequstStre.do", method = RequestMethod.POST)
@@ -381,7 +385,6 @@ public class EgovProgrmManageController {
 	 * 프로그램변경 요청을 수정 한다.
 	 * @param progrmManageDtlVO  ProgrmManageDtlVO
 	 * @return 출력페이지정보 "forward:/sym/prm/EgovProgramChangeRequstSelect.do"
-	 * @exception Exception
 	 */
 	@RequestMapping(value = "/sym/prm/EgovProgramChangRequstDetailSelectUpdt.do", method = RequestMethod.POST)
 	public String updateProgrmChangeRequst(@Valid @ModelAttribute("progrmManageDtlVO") ProgrmManageDtlVO progrmManageDtlVO, BindingResult bindingResult, Model model) throws Exception {
@@ -400,8 +403,6 @@ public class EgovProgrmManageController {
 			sLocationUrl = "forward:/sym/prm/EgovProgramChangRequstDetailSelect.do";
 			return sLocationUrl;
 		}
-
-		// 26.03.04 KISA 보안취약점 조치 : null check 추가
 		if (progrmManageDtlVO.getRqesterPersonId() != null && progrmManageDtlVO.getRqesterPersonId().equals(loginVO.getId())) {
 			if (progrmManageDtlVO.getChangerqesterCn() == null || progrmManageDtlVO.getChangerqesterCn().equals("")) {
 				progrmManageDtlVO.setChangerqesterCn(" ");
@@ -426,7 +427,6 @@ public class EgovProgrmManageController {
 	 * 프로그램변경 요청을 삭제 한다.
 	 * @param progrmManageDtlVO  ProgrmManageDtlVO
 	 * @return 출력페이지정보 "forward:/sym/prm/EgovProgramChangeRequstSelect.do"
-	 * @exception Exception
 	 */
 	@RequestMapping(value = "/sym/prm/EgovProgramChangRequstDelete.do", method = RequestMethod.POST)
 	public String deleteProgrmChangeRequst(@ModelAttribute("progrmManageDtlVO") ProgrmManageDtlVO progrmManageDtlVO, Model model) throws Exception {
@@ -439,9 +439,7 @@ public class EgovProgrmManageController {
 		}
 		//로그인 객체 선언
 		LoginVO loginVO = (LoginVO) EgovUserDetailsHelper.getAuthenticatedUser();
-		// 26.03.04 KISA 보안취약점 조치 : null check 추가
 		if (progrmManageDtlVO.getRqesterPersonId() != null && progrmManageDtlVO.getRqesterPersonId().equals(loginVO.getId())) {
-			//progrmManageDtlVO.setRqesterPersonId(user.getId());
 			model.addAttribute("resultMsg", egovMessageSource.getMessage("success.common.delete"));
 			progrmManageService.deleteProgrmChangeRequst(progrmManageDtlVO);
 			sLocationUrl = "forward:/sym/prm/EgovProgramChangeRequstSelect.do";
@@ -456,7 +454,6 @@ public class EgovProgrmManageController {
 	 * 프로그램변경 요청에 대한 처리 사항을 조회한다.
 	 * @param searchVO ComDefaultVO
 	 * @return 출력페이지정보 "sym/prm/EgovProgramChangeRequstProcess"
-	 * @exception Exception
 	 */
 	@RequestMapping(value = "/sym/prm/EgovProgramChangeRequstProcessListSelect.do")
 	public String selectProgrmChangeRequstProcessList(@ModelAttribute("searchVO") ComDefaultVO searchVO, Model model) throws Exception {
@@ -481,7 +478,6 @@ public class EgovProgrmManageController {
 		searchVO.setLastIndex(paginationInfo.getLastRecordIndex());
 		searchVO.setRecordCountPerPage(paginationInfo.getRecordCountPerPage());
 
-		//List list_changerequst = progrmManageService.selectChangeRequstProcessList(searchVO);
 		model.addAttribute("list_changerequst", progrmManageService.selectChangeRequstProcessList(searchVO));
 
 		int totCnt = progrmManageService.selectChangeRequstProcessListTotCnt(searchVO);
@@ -495,7 +491,6 @@ public class EgovProgrmManageController {
 	 * 프로그램변경 요청에 대한 처리 사항을 상세조회한다.
 	 * @param progrmManageDtlVO ProgrmManageDtlVO
 	 * @return 출력페이지정보 "sym/prm/EgovProgramChangRequstProcessDetailSelectUpdt"
-	 * @exception Exception
 	 */
 	@RequestMapping(value = "/sym/prm/EgovProgramChangRequstProcessDetailSelect.do")
 	public String selectProgrmChangRequstProcess(@ModelAttribute("progrmManageDtlVO") ProgrmManageDtlVO progrmManageDtlVO, Model model) throws Exception {
@@ -524,7 +519,6 @@ public class EgovProgrmManageController {
 	 * 프로그램변경요청처리 내용을 수정 한다.
 	 * @param progrmManageDtlVO ProgrmManageDtlVO
 	 * @return 출력페이지정보 "forward:/sym/prm/EgovProgramChangeRequstProcessListSelect.do"
-	 * @exception Exception
 	 */
 	@RequestMapping(value = "/sym/prm/EgovProgramChangRequstProcessDetailSelectUpdt.do", method = RequestMethod.POST)
 	public String updateProgrmChangRequstProcess(@Valid @ModelAttribute("progrmManageDtlVO") ProgrmManageDtlVO progrmManageDtlVO, BindingResult bindingResult, Model model)
@@ -543,7 +537,6 @@ public class EgovProgrmManageController {
 		}
 
 		LoginVO user = (LoginVO) EgovUserDetailsHelper.getAuthenticatedUser();
-		// 26.03.04 KISA 보안취약점 조치 : null check 추가
 		if (progrmManageDtlVO.getOpetrId() != null && progrmManageDtlVO.getOpetrId().equals(user.getId())) {
 			if (progrmManageDtlVO.getChangerqesterCn() == null || progrmManageDtlVO.getChangerqesterCn().equals("")) {
 				progrmManageDtlVO.setChangerqesterCn(" ");
@@ -554,28 +547,6 @@ public class EgovProgrmManageController {
 			progrmManageService.updateProgrmChangeRequstProcess(progrmManageDtlVO);
 			model.addAttribute("resultMsg", egovMessageSource.getMessage("success.common.update"));
 
-			//ProgrmManageDtlVO vo = new ProgrmManageDtlVO();
-			//vo = progrmManageService.selectRqesterEmail(progrmManageDtlVO);
-			//String sTemp = null;
-			//if(progrmManageDtlVO.getProcessSttus().equals("A")){
-			//	sTemp = "신청중";
-			//}else if(progrmManageDtlVO.getProcessSttus().equals("P")){
-			//	sTemp = "진행중";
-			//}else if(progrmManageDtlVO.getProcessSttus().equals("R")){
-			//	sTemp = "반려";
-			//}else if(progrmManageDtlVO.getProcessSttus().equals("C")){
-			//	sTemp = "처리완료";
-			//}else{
-			//	sTemp = "";
-			//}
-			// 프로그램 변경요청 사항을 이메일로  발송한다.(메일연동솔루션 활용)
-			//SndngMailVO sndngMailVO = new SndngMailVO();
-			//sndngMailVO.setDsptchPerson(user.getId());
-			//sndngMailVO.setRecptnPerson(vo.getTmp_Email());
-			//sndngMailVO.setSj("프로그램변경요청  처리.");
-			//sndngMailVO.setEmailCn("프로그램 변경요청 사항이  "+sTemp+"(으)로 처리 되었습니다.");
-			//sndngMailVO.setAtchFileId(null);
-			//result = sndngMailRegistService.insertSndngMail(sndngMailVO);
 			sLocationUrl = "forward:/sym/prm/EgovProgramChangeRequstProcessListSelect.do";
 		} else {
 			model.addAttribute("resultMsg", "수정이 실패하였습니다. 변경요청처리 수정은 변경처리해당 담당자만 처리가능합니다.");
@@ -590,7 +561,6 @@ public class EgovProgrmManageController {
 	 * 프로그램변경요청처리를 삭제 한다.
 	 * @param progrmManageDtlVO  ProgrmManageDtlVO
 	 * @return 출력페이지정보 "forward:/sym/prm/EgovProgramChangeRequstProcessListSelect.do"
-	 * @exception Exception
 	 */
 	/*프로그램변경요청처리 삭제*/
 	@RequestMapping(value = "/sym/prm/EgovProgramChangRequstProcessDelete.do", method = RequestMethod.POST)
@@ -610,7 +580,6 @@ public class EgovProgrmManageController {
 	 * 프로그램변경이력리스트를 조회한다.
 	 * @param searchVO ComDefaultVO
 	 * @return 출력페이지정보 "sym/prm/EgovProgramChgHst"
-	 * @exception Exception
 	 */
 	@RequestMapping(value = "/sym/prm/EgovProgramChgHstListSelect.do")
 	public String selectProgrmChgHstList(@ModelAttribute("searchVO") ComDefaultVO searchVO, Model model) throws Exception {
@@ -649,7 +618,6 @@ public class EgovProgrmManageController {
 	 * 프로그램변경이력을 상세조회한다.
 	 * @param progrmManageDtlVO ProgrmManageDtlVO
 	 * @return 출력페이지정보 "sym/prm/EgovProgramChgHstDetail"
-	 * @exception Exception
 	 */
 	@RequestMapping(value = "/sym/prm/EgovProgramChgHstListDetailSelect.do")
 	public String selectProgramChgHstListDetail(@ModelAttribute("progrmManageDtlVO") ProgrmManageDtlVO progrmManageDtlVO, Model model) throws Exception {
@@ -673,7 +641,6 @@ public class EgovProgrmManageController {
 	 * 프로그램파일명을 조회한다.
 	 * @param searchVO ComDefaultVO
 	 * @return 출력페이지정보 "sym/prm/EgovFileNmSearch"
-	 * @exception Exception
 	 */
 	@RequestMapping(value = "/sym/prm/EgovProgramListSearch.do")
 	public String selectProgrmListSearch(@ModelAttribute("searchVO") ComDefaultVO searchVO, Model model) throws Exception {
@@ -708,4 +675,16 @@ public class EgovProgrmManageController {
 
 	}
 
+	/**
+	 * 로그인 사용자가 해당 프로그램의 등록자 본인인지 확인한다.
+	 *
+	 * @param progrmFileNm 프로그램파일명
+	 * @return 등록자 본인이면 true
+	 */
+	private boolean isProgrmRegister(String progrmFileNm) throws Exception {
+		ComDefaultVO searchVO = new ComDefaultVO();
+		searchVO.setSearchKeyword(progrmFileNm);
+		ProgrmManageVO vo = progrmManageService.selectProgrm(searchVO);
+		return vo != null && EgovAuthorHelper.isRegister(vo.getFrstRegisterId());
+	}
 }
