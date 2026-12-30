@@ -2,7 +2,7 @@
 #########################################################
 # 목적 : egovframe-enterprise-business-template WAR 를 구동하는 도커 이미지 생성 (멀티 스테이지 빌드)
 #   1단계(build)   : Maven 으로 WAR 빌드 (사전에 mvn package 불필요)
-#   2단계(runtime) : Tomcat 10.1(JDK 17) 에 WAR 배포, root 가 아닌 계정(UID/GID 1000)으로 구동
+#   2단계(runtime) : Tomcat 11(JDK 17) 에 WAR 배포, root 가 아닌 계정(UID/GID 1000)으로 구동
 #   컨텍스트 경로 : /egovframe-enterprise-business-template (WAR 파일명)
 #   기본 DB      : HSQL 인메모리 (MySQL 은 docker-compose.mysql.yml 로 선택 적용)
 # 실행방법 : 프로젝트 루트디렉토리에서(Dockerfile 경로) 아래 명령어 실행
@@ -22,12 +22,11 @@ COPY src ./src
 # 내장 HSQL DB 초기화 스크립트 (pom.xml 에서 classpath:/db/hsql 로 패키징)
 COPY DATABASE/hsql ./DATABASE/hsql
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -ntp -DskipTests -Dmaven.javadoc.skip=true -Dpmd.skip=true package && \
+    mvn -B -ntp package && \
     cp target/*.war /workspace/app.war
 
 # ---------- Runtime ----------
-# 베이스 이미지 : tomcat 10.1-jdk17-temurin (Jakarta EE 10, Servlet 5.0 앱 하위 호환)
-FROM tomcat:10.1-jdk17-temurin AS runtime
+FROM tomcat:11.0-jdk17-temurin AS runtime
 
 LABEL org.opencontainers.image.title="egovframe-enterprise-business-template" \
       org.opencontainers.image.version="5.1.0" \

@@ -22,7 +22,7 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <p>실행 중인 서버({@code -Dtest.baseUrl}, 기본 {@code http://localhost:8080})와
  * ChromeDriver가 필요하므로 {@code mvn test}에서는 실행되지 않고
- * {@code mvn verify}에서만 실행된다. 환경이 없으면 실패가 아니라 건너뛴다.</p>
+ * {@code mvn verify}에서만 실행된다. 서버를 지정하면 환경이 없어도 건너뛰지 않는다.</p>
  *
  * @author 이백행
  * @since 2024-08-30
@@ -51,6 +51,9 @@ class EgovLoginControllerSeleniumIT {
 			// Edge/Firefox/Safari: EdgeDriver, FirefoxDriver, SafariDriver
 			driver = new ChromeDriver();
 		} catch (WebDriverException e) {
+			if (System.getProperty("test.baseUrl") != null) {
+				throw e;
+			}
 			Assumptions.abort("WebDriver를 실행할 수 없어 테스트를 건너뜁니다.");
 		}
 	}
@@ -63,10 +66,13 @@ class EgovLoginControllerSeleniumIT {
 
 		// given
 
-		// 로그인 화면 이동 (서버가 없으면 실패가 아니라 건너뜀)
+		// 명시한 서버에 연결하지 못하면 테스트를 실패시킨다.
 		try {
 			driver.get(BASE_URL + "/uat/uia/egovLoginUsr.do");
 		} catch (WebDriverException e) {
+			if (System.getProperty("test.baseUrl") != null) {
+				throw e;
+			}
 			Assumptions.abort("테스트 서버에 연결할 수 없어 테스트를 건너뜁니다: " + BASE_URL);
 		}
 

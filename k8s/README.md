@@ -19,7 +19,7 @@
 
 | 파일 | 내용 |
 |------|------|
-| `Dockerfile` | 멀티 스테이지 빌드 (Maven → Tomcat 10.1 / JDK 17), non-root(UID/GID 1000), HEALTHCHECK |
+| `Dockerfile` | 멀티 스테이지 빌드 (Maven → Tomcat 11 / JDK 17), non-root(UID/GID 1000), HEALTHCHECK |
 | `docker-compose.yml` | 앱 단독 실행 (HSQL) |
 | `docker-compose.mysql.yml` | MySQL 연동 시 함께 지정하는 오버레이 |
 | `k8s/deployment.yml`, `k8s/service.yml` | 앱 Deployment / Service(NodePort) |
@@ -34,7 +34,7 @@
 docker build -t egovframe-enterprise-business-template:5.1.0 .
 ```
 
-멀티 스테이지 빌드로 Maven WAR 빌드 → 실행 이미지(Tomcat 10.1 / JDK 17)를 순서대로 생성합니다.  
+멀티 스테이지 빌드로 Maven WAR 빌드 → 실행 이미지(Tomcat 11 / JDK 17)를 순서대로 생성합니다.
 빌드 캐시(`/root/.m2`)를 활용하려면 BuildKit을 활성화(`DOCKER_BUILDKIT=1`)하세요.  
 ARM(예: Apple Silicon)에서 amd64 클러스터용으로 빌드할 때는 `docker buildx build --platform linux/amd64,linux/arm64 ...` 를 사용합니다.
 

@@ -2,16 +2,22 @@ package egovframework.com.cmm;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.util.List;
 
 import org.egovframe.rte.fdl.security.config.EgovSecurityConfig;
+import org.egovframe.rte.fdl.security.config.EgovSecurityConfiguration;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.BeanIds;
-import org.springframework.security.web.FilterChainProxy;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchyAuthoritiesMapper;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AbstractAuthenticationProcessingFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -32,8 +38,7 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * Servlet ApplicationContext용 Spring Security 필터 체인 및 CSRF 토큰 노출 필터 구성.
  * <p>
- * Root Context의 {@link org.egovframe.rte.fdl.security.config.EgovSecurityConfiguration}에서
- * 생성한 {@link SecurityFilterChain}(CSRF 포함)을 {@link FilterChainProxy}로 노출하고,
+ * 실행환경의 DB 기반 인가 및 필터 체인을 유지하고 Security 7의 생성 API로 인증 공급자와 역할 계층을 구성한다.
  * {@code csrf=true}일 때 CSRF 토큰을 JSP/AJAX에서 사용할 수 있도록 {@code _csrf} 요청 속성으로 노출한다.
  * </p>
  * <p>
@@ -43,11 +48,22 @@ import jakarta.servlet.http.HttpServletResponse;
  * </p>
  */
 @Configuration
-public class EgovCsrfSecurityConfig {
+@EnableWebSecurity
+public class EgovCsrfSecurityConfig extends EgovSecurityConfiguration {
 
-	@Bean(name = { BeanIds.SPRING_SECURITY_FILTER_CHAIN, BeanIds.FILTER_CHAIN_PROXY })
-	public FilterChainProxy springSecurityFilterChain(SecurityFilterChain securityFilterChain) {
-		return new FilterChainProxy(List.of(securityFilterChain));
+	@Override
+	@Bean
+	public RoleHierarchy roleHierarchy(EgovSecurityConfig config) {
+		return RoleHierarchyImpl.fromHierarchy(hierarchyStrings(config));
+	}
+
+	@Override
+	@Bean
+	public AuthenticationManager authenticationManager(EgovSecurityConfig config, PasswordEncoder passwordEncoder) {
+		DaoAuthenticationProvider provider = new DaoAuthenticationProvider(jdbcUserService(config));
+		provider.setPasswordEncoder(passwordEncoder);
+		provider.setAuthoritiesMapper(new RoleHierarchyAuthoritiesMapper(roleHierarchy(config)));
+		return new ProviderManager(provider);
 	}
 
 	/**

@@ -2,7 +2,8 @@ name: Java CI with Maven
 
 on:
   push:
-    branches: [ "main", "ci/**" ]
+    branches: [ "main", "ci/**", "build/spring7-boot4-matrix" ]
+  workflow_dispatch:
   pull_request:
     branches: [ "main" ]
 
@@ -16,6 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         java: [17, 21, 25]
+        boot: ["4.1.4", "4.2.1"]
 
     steps:
     - uses: actions/checkout@v5
@@ -26,16 +28,18 @@ jobs:
         distribution: 'temurin'
         cache: maven
     - name: Run unit tests and package WAR
-      run: mvn -B -ntp package -DfailIfNoTests=true
+      run: mvn -B -ntp -Dspring-boot.version=${{ matrix.boot }} -DfailIfNoTests=true package
     - name: Test login on Tomcat with embedded HSQLDB
       run: |
         docker run -d --name tomcat -p 127.0.0.1:8080:8080 \
           -v "$(realpath target/*.war):/usr/local/tomcat/webapps/ROOT.war:ro" \
-          tomcat:10.1-jdk${{ matrix.java }}-temurin
+          tomcat:11.0-jdk${{ matrix.java }}-temurin
         curl -fsS --retry 30 --retry-delay 2 --retry-all-errors --max-time 20 \
           http://localhost:8080/uat/uia/egovLoginUsr.do -o /dev/null
-        xvfb-run -a mvn -B -ntp failsafe:integration-test failsafe:verify -DfailIfNoTests=true
-        grep -q 'skipped="0"' target/failsafe-reports/TEST-*.xml
+        xvfb-run -a mvn -B -ntp -Dspring-boot.version=${{ matrix.boot }} -DfailIfNoTests=true \
+          -Dtest.baseUrl=http://localhost:8080 failsafe:integration-test failsafe:verify
+        grep -q 'tests="1"' target/failsafe-reports/TEST-*.EgovLoginControllerSeleniumIT.xml
+        grep -q 'skipped="0"' target/failsafe-reports/TEST-*.EgovLoginControllerSeleniumIT.xml
     - name: Show Tomcat logs on failure
       if: failure()
       run: docker logs tomcat
