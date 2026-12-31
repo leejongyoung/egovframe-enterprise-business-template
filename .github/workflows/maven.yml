@@ -19,6 +19,9 @@ jobs:
 
     steps:
     - uses: actions/checkout@v5
+      with:
+        ref: eea854b35b9bbac5b0dcad35a0a5c6a88d6136f8
+        persist-credentials: false
     - name: Set up JDK ${{ matrix.java }}
       uses: actions/setup-java@v5
       with:
@@ -27,15 +30,26 @@ jobs:
         cache: maven
     - name: Run unit tests and package WAR
       run: mvn -B -ntp package -DfailIfNoTests=true
-    - name: Test login on Tomcat with embedded HSQLDB
+    - name: Test the same WAR on three Tomcat JVMs with embedded HSQLDB
+      shell: bash
       run: |
-        docker run -d --name tomcat -p 127.0.0.1:8080:8080 \
-          -v "$(realpath target/*.war):/usr/local/tomcat/webapps/ROOT.war:ro" \
-          tomcat:10.1-jdk${{ matrix.java }}-temurin
-        curl -fsS --retry 30 --retry-delay 2 --retry-all-errors --max-time 20 \
-          http://localhost:8080/uat/uia/egovLoginUsr.do -o /dev/null
-        xvfb-run -a mvn -B -ntp failsafe:integration-test failsafe:verify -DfailIfNoTests=true
-        grep -q 'skipped="0"' target/failsafe-reports/TEST-*.xml
+        war=$(realpath target/*.war)
+        sha256sum "$war" > "$RUNNER_TEMP/war.sha256"
+        for runtime in 17 21 25; do
+          sha256sum -c "$RUNNER_TEMP/war.sha256"
+          docker run -d --name tomcat -p 127.0.0.1:8080:8080 \
+            -v "$war:/usr/local/tomcat/webapps/ROOT.war:ro" \
+            "tomcat:10.1-jdk${runtime}-temurin"
+          docker exec tomcat java -XshowSettings:properties -version 2>&1 |
+            grep -F "java.specification.version = $runtime"
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors --max-time 20 \
+            http://localhost:8080/uat/uia/egovLoginUsr.do -o /dev/null
+          xvfb-run -a mvn -B -ntp failsafe:integration-test failsafe:verify -DfailIfNoTests=true
+          grep -q 'skipped="0"' target/failsafe-reports/TEST-*EgovLoginControllerSeleniumIT.xml
+          mv target/failsafe-reports "target/login-$runtime"
+          echo "Selenium login passed: build=${{ matrix.java }} runtime=$runtime"
+          docker rm -f tomcat
+        done
     - name: Show Tomcat logs on failure
       if: failure()
       run: docker logs tomcat
